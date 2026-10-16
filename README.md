@@ -14,11 +14,22 @@ Android POS-приложение на Jetpack Compose для приёма пож
 
 ## Сборка
 
+Выберите `orthodoxDebug` или `redCrossDebug` в Android Studio → Build Variants.
+Из командной строки с установленным Gradle используйте:
+
 ```bash
-./gradlew assembleDebug
+gradle assembleOrthodoxDebug
+gradle assembleRedCrossDebug
 ```
 
-Debug APK будет в `app/build/outputs/apk/debug/`.
+APK находятся в `app/build/outputs/apk/orthodox/debug/` и
+`app/build/outputs/apk/redCross/debug/`. Для релизных APK используйте
+`assembleOrthodoxRelease` или `assembleRedCrossRelease`. Вариант `orthodox`
+сохраняет прежний дизайн; `redCross` содержит армянский дизайн из Figma.
+Переключателя дизайна внутри приложения нет. Оба варианта используют один
+`applicationId`, поэтому установка одного варианта заменяет другой на терминале.
+Второй дизайн показывает суммы в драмах (֏). Платёжный SDK получает только
+числовую сумму; перед использованием проверьте, что терминал настроен на AMD.
 
 ## Troubleshooting
 

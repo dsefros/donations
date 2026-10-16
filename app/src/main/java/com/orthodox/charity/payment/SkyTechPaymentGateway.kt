@@ -21,10 +21,11 @@ class SkyTechPaymentGateway : PaymentGateway {
         }
 
     override fun mapTransactionResult(data: Intent?): AppPaymentResult {
+        PaymentResultContract.decode(data?.getStringExtra(PaymentResultContract.EXTRA_RESULT))?.let { return it }
         val tx = readTransactionResult(data)
         if (tx == null) {
             Log.w(TAG, "Payment result is null")
-            return AppPaymentResult.Error
+            return AppPaymentResult.Unknown
         }
 
         val approved = tx.isApproved == true || (tx.code == 0 && tx.rc == "00")

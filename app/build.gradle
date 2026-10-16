@@ -7,9 +7,23 @@ android {
     namespace 'com.orthodox.charity'
     compileSdk 34
 
+    flavorDimensions 'design'
+    productFlavors {
+        orthodox {
+            dimension 'design'
+            buildConfigField 'boolean', 'RED_CROSS_DESIGN', 'false'
+            buildConfigField 'String', 'DEFAULT_DONATION_AMOUNT', '"2000"'
+        }
+        redCross {
+            dimension 'design'
+            buildConfigField 'boolean', 'RED_CROSS_DESIGN', 'true'
+            buildConfigField 'String', 'DEFAULT_DONATION_AMOUNT', '"10000"'
+        }
+    }
+
     defaultConfig {
         applicationId "com.orthodox.charity"
-        minSdk 26
+        minSdk 25
         targetSdk 34
         versionCode 1
         versionName "1.0"
@@ -17,7 +31,8 @@ android {
 
     buildTypes {
         release {
-            minifyEnabled false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
             // TODO: Before production release, remove debug signing and configure a secure release keystore outside Git.
             // TODO: Enable signingConfig release for production builds.
@@ -39,6 +54,7 @@ android {
 
     buildFeatures {
         compose true
+        buildConfig true
     }
 
     composeOptions {
@@ -52,6 +68,7 @@ if (!smartSkyAar.exists()) {
 }
 
 dependencies {
+    testImplementation 'junit:junit:4.13.2'
     def composeBom = platform('androidx.compose:compose-bom:2024.02.02')
     implementation composeBom
 
@@ -79,6 +96,8 @@ dependencies {
 
     // Нужно для activity_qr_scanner.xml: zxing_scanner_layout
     implementation 'com.journeyapps:zxing-android-embedded:4.3.0'
+    // QR encoding is used directly by our mixed-payment screen.
+    implementation 'com.google.zxing:core:3.4.1'
 
     // Локальный AAR, сам файл в Git не коммитить
     implementation files('libs/SmartSkyPosLib_v1.9.17.aar')

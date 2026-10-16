@@ -1,0 +1,47 @@
+[
+  {
+    "resource": "app_header_divider.png",
+    "pixels": [
+      1696,
+      244
+    ],
+    "before": 219251,
+    "after": 162238
+  },
+  {
+    "resource": "button_bg.png",
+    "pixels": [
+      1608,
+      440
+    ],
+    "before": 846782,
+    "after": 609528
+  },
+  {
+    "resource": "card_presenting_background.png",
+    "pixels": [
+      1920,
+      1920
+    ],
+    "before": 3470213,
+    "after": 2182254
+  },
+  {
+    "resource": "my_background.png",
+    "pixels": [
+      1920,
+      1920
+    ],
+    "before": 3812563,
+    "after": 2386528
+  },
+  {
+    "resource": "card_presenting_custom.png",
+    "pixels": [
+      948,
+      616
+    ],
+    "before": 671037,
+    "after": 480018
+  }
+]

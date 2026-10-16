@@ -1,0 +1,796 @@
+package com.orthodox.charity.ui
+
+import androidx.compose.ui.res.stringResource
+import android.os.SystemClock
+import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontStyle
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.input.OffsetMapping
+import androidx.compose.ui.text.input.TransformedText
+import androidx.compose.ui.text.input.VisualTransformation
+import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import com.orthodox.charity.payment.AppPaymentResult
+import com.orthodox.charity.settings.DonationSettings
+import java.math.BigDecimal
+import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.foundation.shape.CircleShape
+import kotlinx.coroutines.delay
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.Shadow
+import androidx.compose.foundation.layout.offset
+
+import com.orthodox.charity.R
+
+@Composable
+fun OrthodoxCharityApp(
+    paymentResult: AppPaymentResult?,
+    onClearResult: () -> Unit,
+    onPayment: (BigDecimal) -> Unit,
+    customAmountValue: String,
+    onCustomAmountChange: (String) -> Unit,
+    paymentInProgress: Boolean,
+    settings: DonationSettings,
+    showSettingsPinDialog: Boolean,
+    showSettingsDialog: Boolean,
+    showSettingsQuickPanel: Boolean,
+    onHiddenSettingsTripleTap: () -> Unit,
+    onHiddenExitTripleTap: () -> Unit,
+    onDismissSettingsQuickPanel: () -> Unit,
+    onOpenSettingsFromQuickPanel: () -> Unit,
+    onDismissPinDialog: () -> Unit,
+    onPinSuccess: () -> Unit,
+    onDismissSettings: () -> Unit,
+    onSaveSettings: (DonationSettings) -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(BgMain)
+    ) {
+        Image(
+            painter = painterResource(id = R.drawable.my_background),
+            contentDescription = null,
+            contentScale = ContentScale.Crop,
+            modifier = Modifier.fillMaxSize()
+        )
+
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            AppHeader()
+            DonationCarouselPanel(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                settings = settings,
+                customAmount = customAmountValue,
+                onAmountChange = onCustomAmountChange,
+                paymentInProgress = paymentInProgress,
+                onPayment = onPayment
+            )
+            PsalmFooter()
+            Spacer(modifier = Modifier.height(if (currentPosLayout().compact) 8.dp else 14.dp))
+        }
+
+        HiddenSettingsHotspot(
+            modifier = Modifier
+                .align(Alignment.BottomStart)
+                .size(96.dp),
+            enabled = !paymentInProgress,
+            onTripleTap = onHiddenSettingsTripleTap
+        )
+        HiddenSettingsHotspot(
+            modifier = Modifier
+                .align(Alignment.TopEnd)
+                .size(96.dp),
+            enabled = !paymentInProgress,
+            onTripleTap = onHiddenExitTripleTap
+        )
+
+        if (showSettingsQuickPanel) {
+            SettingsQuickPanel(
+                onOpenSettings = onOpenSettingsFromQuickPanel,
+                onDismiss = onDismissSettingsQuickPanel
+            )
+        }
+        if (showSettingsPinDialog) {
+            SettingsPinDialog(
+                onSuccess = onPinSuccess,
+                onDismiss = onDismissPinDialog
+            )
+        }
+
+        if (showSettingsDialog) {
+            SettingsDialog(
+                settings = settings,
+                onSave = onSaveSettings,
+                onDismiss = onDismissSettings
+            )
+        }
+
+        paymentResult?.let {
+            PaymentResultDialog(
+                result = it,
+                onDismiss = onClearResult
+            )
+        }
+    }
+}
+
+
+@Composable
+fun AppHeader() {
+    val layout = currentPosLayout()
+    // Preserve the requested physical offset using the shared layout profile.
+    val extraTopPadding = with(LocalDensity.current) {
+        layout.headerOffsetPx.toDp()
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(top = (if (layout.compact) 8.dp else 16.dp) + extraTopPadding),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = stringResource(R.string.orthodox_header),
+            textAlign = TextAlign.Center,
+            style = TextStyle(
+                fontFamily = CormorantFontFamily,
+                fontSize = layout.headerFont.sp,
+                fontWeight = FontWeight.Bold,
+                color = GoldDark
+            )
+        )
+        Spacer(modifier = Modifier.height(if (layout.compact) 6.dp else 10.dp))
+
+        AppOrnamentDivider()
+    }
+}
+
+private enum class DonationCardType { Custom, Temple, Orphanage }
+private data class DonationCarouselItem(
+    val title: String,
+    val description: String,
+    val amountText: String?,
+    val actionLabel: String,
+    val type: DonationCardType
+)
+
+@Composable
+private fun PsalmFooter() {
+    val layout = currentPosLayout()
+    val isTallPos = currentPosLayout().tall
+    val rightPadding = with(LocalDensity.current) { 32.toDp() }
+    if (isTallPos) {
+        Column(modifier = Modifier.fillMaxWidth()) {
+            Text(
+                text = stringResource(R.string.psalm_quote),
+                modifier = Modifier.fillMaxWidth(),
+                textAlign = TextAlign.Center,
+                style = TextStyle(
+                    fontFamily = AlegreyaFontFamily,
+                    fontStyle = FontStyle.Italic,
+                    color = Color(0xFF8F6630),
+                    fontSize = layout.footerFont.sp
+                )
+            )
+            Text(
+                text = stringResource(R.string.psalm_reference),
+                modifier = Modifier.fillMaxWidth().padding(end = rightPadding),
+                textAlign = TextAlign.End,
+                style = TextStyle(
+                    fontFamily = AlegreyaFontFamily,
+                    fontStyle = FontStyle.Italic,
+                    color = Color(0xFF8F6630),
+                    fontSize = layout.footerFont.sp
+                )
+            )
+        }
+        return
+    }
+    Text(
+        text = stringResource(R.string.psalm_footer),
+        textAlign = TextAlign.Center,
+        style = TextStyle(
+            fontFamily = AlegreyaFontFamily,
+            fontStyle = FontStyle.Italic,
+            color = Color(0xFF8F6630),
+            fontSize = layout.footerFont.sp
+        )
+    )
+}
+
+@Composable
+fun AppOrnamentDivider(
+    modifier: Modifier = Modifier
+) {
+    Image(
+        painter = painterResource(id = R.drawable.app_header_divider),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .width(416.dp)
+            .height(if (currentPosLayout().compact) 36.dp else 53.dp)
+    )
+}
+
+@Composable
+fun CardOrnamentDivider(
+    modifier: Modifier = Modifier
+) {
+    Image(
+        painter = painterResource(id = R.drawable.card_divider),
+        contentDescription = null,
+        contentScale = ContentScale.Fit,
+        modifier = modifier
+            .width(368.dp)
+            .height(21.dp)
+            .graphicsLayer {
+                alpha = 0.92f
+            }
+    )
+}
+
+
+@Composable
+internal fun HiddenSettingsHotspot(
+    modifier: Modifier = Modifier,
+    enabled: Boolean,
+    onTripleTap: () -> Unit
+) {
+    Box(
+        modifier = modifier.pointerInput(enabled) {
+            var tapCount = 0
+            var lastTapTs = 0L
+            detectTapGestures(onTap = {
+                if (!enabled) return@detectTapGestures
+                val now = SystemClock.elapsedRealtime()
+                tapCount = if (now - lastTapTs > SETTINGS_TRIPLE_TAP_TIMEOUT_MS) 1 else tapCount + 1
+                lastTapTs = now
+                if (tapCount >= 3) {
+                    tapCount = 0
+                    onTripleTap()
+                }
+            })
+        }
+    )
+}
+
+@Composable
+internal fun SettingsQuickPanel(
+    onOpenSettings: () -> Unit,
+    onDismiss: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color.Black.copy(alpha = 0.18f))
+            .clickable(
+                indication = null,
+                interactionSource = remember { MutableInteractionSource() }
+            ) { onDismiss() },
+        contentAlignment = Alignment.BottomStart
+    ) {
+        Box(
+            modifier = Modifier
+                .padding(start = 16.dp, bottom = 16.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(Color.White.copy(alpha = 0.96f))
+                .border(BorderStroke(1.dp, BorderGold), RoundedCornerShape(12.dp))
+                .clickable(
+                    indication = null,
+                    interactionSource = remember { MutableInteractionSource() }
+                ) {}
+                .padding(8.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .border(
+                        BorderStroke(1.dp, BorderGold.copy(alpha = 0.85f)),
+                        CircleShape
+                    )
+                    .clickable { onOpenSettings() }
+                    .padding(horizontal = 14.dp, vertical = 9.dp),
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = stringResource(R.string.settings_title_caps),
+                    style = TextStyle(
+                        fontFamily = AlegreyaFontFamily,
+                        fontWeight = FontWeight.SemiBold,
+                        color = GoldDark,
+                        fontSize = 13.sp
+                    )
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalFoundationApi::class)
+@Composable
+private fun DonationCarouselPanel(
+    modifier: Modifier = Modifier,
+    settings: DonationSettings,
+    customAmount: String,
+    onAmountChange: (String) -> Unit,
+    paymentInProgress: Boolean,
+    onPayment: (BigDecimal) -> Unit
+) {
+    val isTallPos = currentPosLayout().tall
+    val layout = currentPosLayout()
+    val cardHeight = (if (layout.compact) 218.dp else 277.dp) + with(LocalDensity.current) {
+        if (isTallPos) 30.toDp() else 0.dp
+    }
+    val screenResumed = isScreenResumed()
+    val customTitle = stringResource(R.string.custom_title_caps)
+    val customDescription = stringResource(R.string.enter_any_amount)
+    val contributionLabel = stringResource(R.string.contribute_caps)
+    val templeTitle = stringResource(R.string.temple_title_caps)
+    val templeDescription = stringResource(R.string.temple_needs)
+    val donationLabel = stringResource(R.string.donate_caps)
+    val orphanageTitle = stringResource(R.string.orphanage_title_caps)
+    val orphanageDescription = stringResource(R.string.orphanage_description)
+    val pages = buildList {
+        if (settings.customAmountEnabled) {
+            add(
+                DonationCarouselItem(
+                    title = customTitle,
+                    description = customDescription,
+                    amountText = null,
+                    actionLabel = contributionLabel,
+                    type = DonationCardType.Custom
+                )
+            )
+        }
+        if (settings.templeAmountEnabled) {
+            add(
+                DonationCarouselItem(
+                    title = templeTitle,
+                    description = templeDescription,
+                    amountText = formatAmountGroups(settings.templeAmount) + " ₽",
+                    actionLabel = donationLabel,
+                    type = DonationCardType.Temple
+                )
+            )
+        }
+        if (settings.orphanageAmountEnabled) {
+            add(
+                DonationCarouselItem(
+                    title = orphanageTitle,
+                    description = orphanageDescription,
+                    amountText = formatAmountGroups(settings.orphanageAmount) + " ₽",
+                    actionLabel = donationLabel,
+                    type = DonationCardType.Orphanage
+                )
+            )
+        }
+    }
+
+    val pagerState = rememberPagerState(pageCount = { pages.size })
+
+    LaunchedEffect(pages.size) {
+        if (pages.isNotEmpty() && pagerState.currentPage >= pages.size) {
+            pagerState.scrollToPage(pages.lastIndex)
+        }
+    }
+
+    LaunchedEffect(pagerState, paymentInProgress, pages.size, screenResumed) {
+        if (!screenResumed || paymentInProgress || pages.size < 2) return@LaunchedEffect
+        while (true) {
+            delay(30_000)
+
+            if (!paymentInProgress && pages.isNotEmpty()) {
+                val nextPage = (pagerState.currentPage + 1) % pages.size
+                pagerState.animateScrollToPage(nextPage)
+            }
+        }
+    }
+
+    BoxWithConstraints(modifier = modifier) {
+        val responsiveCardHeight = if (isTallPos) {
+            (maxHeight * 0.62f).coerceIn(cardHeight, 380.dp)
+                .coerceAtMost((maxHeight - (if (layout.compact) 26.dp else 42.dp)).coerceAtLeast(0.dp))
+        } else cardHeight.coerceAtMost((maxHeight - (if (layout.compact) 26.dp else 42.dp)).coerceAtLeast(0.dp))
+        Column(
+            modifier = Modifier.fillMaxSize(),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center
+        ) {
+            HorizontalPager(
+                state = pagerState,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(responsiveCardHeight)
+            ) { page ->
+                val item = pages[page]
+
+                DonationCarouselCard(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = layout.horizontalMargin.dp)
+                        .height(responsiveCardHeight),
+                    item = item,
+                    customAmount = customAmount,
+                    onAmountChange = onAmountChange,
+                    paymentInProgress = paymentInProgress,
+                    onClick = {
+                        if (paymentInProgress) return@DonationCarouselCard
+
+                        when (item.type) {
+                            DonationCardType.Custom -> {
+                                parseDonationAmount(customAmount)?.let(onPayment)
+                            }
+
+                            DonationCardType.Temple -> {
+                                parseDonationAmount(settings.templeAmount)?.let(onPayment)
+                            }
+
+                            DonationCardType.Orphanage -> {
+                                parseDonationAmount(settings.orphanageAmount)?.let(onPayment)
+                            }
+                        }
+                    }
+                )
+            }
+
+            Spacer(modifier = Modifier.height(if (layout.compact) 8.dp else 16.dp))
+
+            CarouselPageIndicator(
+                pageCount = pages.size,
+                currentPage = pagerState.currentPage
+            )
+        }
+    }
+}
+
+
+
+@Composable
+private fun DonationCarouselCard(
+    modifier: Modifier = Modifier,
+    item: DonationCarouselItem,
+    customAmount: String,
+    onAmountChange: (String) -> Unit,
+    paymentInProgress: Boolean,
+    onClick: () -> Unit
+) {
+    val layout = currentPosLayout()
+    val cardShape = RoundedCornerShape(20.dp)
+    val buttonShape = CircleShape
+
+    Column(
+        modifier = modifier
+            .shadow(
+                elevation = 10.dp,
+                shape = cardShape,
+                clip = false
+            )
+            .clip(cardShape)
+            .background(Color.White)
+            .border(
+                border = BorderStroke(
+                    width = 1.dp,
+                    color = BorderGold.copy(alpha = 0.75f)
+                ),
+                shape = cardShape
+            )
+            .padding(start = 8.dp, top = if (layout.compact) 8.dp else 16.dp, end = 8.dp, bottom = 8.dp)
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .weight(1f)
+                .padding(horizontal = 10.dp),
+            horizontalAlignment = Alignment.CenterHorizontally
+        ) {
+            Text(
+                text = item.title,
+                textAlign = TextAlign.Center,
+                style = TextStyle(
+                    fontFamily = CormorantFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    fontSize = layout.cardTitleFont.sp,
+                    color = GoldDark
+                )
+            )
+
+            Text(
+                text = item.description,
+                textAlign = TextAlign.Center,
+                style = TextStyle(
+                    fontFamily = AlegreyaFontFamily,
+                    fontSize = layout.cardDescriptionFont.sp,
+                    color = Color.Black.copy(alpha = 0.60f)
+                )
+            )
+
+            Spacer(modifier = Modifier.height(5.dp))
+
+            if (!layout.compact) CardOrnamentDivider(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(21.dp)
+            )
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                contentAlignment = Alignment.Center
+            ) {
+                if (item.type == DonationCardType.Custom) {
+                    AmountInput(
+                        value = customAmount,
+                        onValueChange = onAmountChange
+                    )
+                } else {
+                    Text(
+                        text = item.amountText.orEmpty(),
+                        textAlign = TextAlign.Center,
+                        style = TextStyle(
+                            fontFamily = TimesNewRomanFontFamily,
+                            fontSize = layout.amountFont.sp,
+                            color = TextMain,
+                            fontWeight = FontWeight.Normal
+                        )
+                    )
+                }
+            }
+        }
+
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(layout.buttonHeight.dp)
+                .shadow(
+                    elevation = 8.dp,
+                    shape = buttonShape,
+                    clip = false
+                )
+                .clip(buttonShape)
+                .clickable(
+                    enabled = !paymentInProgress,
+                    onClick = onClick
+                ),
+            contentAlignment = Alignment.Center
+        ) {
+            Image(
+                painter = painterResource(id = R.drawable.button_bg),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        alpha = if (paymentInProgress) 0.65f else 1f
+                    }
+            )
+
+            Text(
+                text = item.actionLabel,
+                textAlign = TextAlign.Center,
+                maxLines = 1,
+                style = TextStyle(
+                    fontFamily = CormorantFontFamily,
+                    fontWeight = FontWeight.Bold,
+                    brush = ButtonTextBrush,
+                    fontSize = layout.buttonFont.sp,
+                    lineHeight = layout.buttonFont.sp,
+                    letterSpacing = 0.8.sp,
+                    shadow = Shadow(
+                        color = Color.Black.copy(alpha = 0.50f),
+                        offset = Offset(x = 0f, y = 1f),
+                        blurRadius = 34f
+                    )
+                )
+            )
+        }
+    }
+}
+
+@Composable
+private fun CarouselPageIndicator(
+    pageCount: Int,
+    currentPage: Int
+) {
+    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        repeat(pageCount) { index ->
+            Box(
+                modifier = Modifier
+                    .size(if (currentPosLayout().compact) 10.dp else 14.dp)
+                    .clip(CircleShape)
+                    .background(if (index == currentPage) GoldDark else BorderGold.copy(alpha = 0.45f))
+            )
+        }
+    }
+}
+
+@Composable
+fun AmountInput(
+    value: String,
+    onValueChange: (String) -> Unit
+) {
+    val layout = currentPosLayout()
+    val amountTextStyle = TextStyle(
+        fontFamily = TimesNewRomanFontFamily,
+        fontSize = layout.amountFont.sp,
+        fontWeight = FontWeight.Normal,
+        color = TextMain,
+        textAlign = TextAlign.Center
+    )
+
+    val visibleText = formatAmountGroups(value).ifEmpty { "0" }
+
+    val inputWidth = (visibleText.length * 24).dp.coerceIn(
+        minimumValue = 28.dp,
+        maximumValue = 170.dp
+    )
+
+    Box(
+        modifier = Modifier
+            .width(368.dp)
+            .height(50.dp)
+            .clip(RoundedCornerShape(12.dp))
+            .border(
+                BorderStroke(1.dp, BorderGold.copy(alpha = 0.75f)),
+                RoundedCornerShape(12.dp)
+            )
+            .padding(horizontal = 14.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            BasicTextField(
+                value = value,
+                onValueChange = { input ->
+                    onValueChange(normalizeAmountInput(input))
+                },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                visualTransformation = AmountThousandsVisualTransformation(),
+                textStyle = amountTextStyle.copy(textAlign = TextAlign.Center),
+                modifier = Modifier.width(inputWidth),
+                decorationBox = { innerTextField ->
+                    Box(
+                        modifier = Modifier.fillMaxWidth(),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        if (value.isEmpty()) {
+                            Text(
+                                text = "0",
+                                style = amountTextStyle.copy(
+                                    color = MutedWarm.copy(alpha = 0.45f),
+                                    textAlign = TextAlign.Center
+                                )
+                            )
+                        }
+
+                        innerTextField()
+                    }
+                }
+            )
+
+            Spacer(modifier = Modifier.width(4.dp))
+
+            Text(
+                text = "₽",
+                style = amountTextStyle
+            )
+        }
+    }
+}
+
+internal fun formatAmountGroups(rawDigits: String): String {
+    if (rawDigits.isEmpty()) return ""
+
+    return buildString {
+        rawDigits.forEachIndexed { index, char ->
+            append(char)
+            val remaining = rawDigits.length - index - 1
+            if (remaining > 0 && remaining % 3 == 0) {
+                append(' ')
+            }
+        }
+    }
+}
+
+internal fun normalizeAmountInput(input: String): String {
+    val digitsOnly = input.filter { it.isDigit() }
+    val normalized = digitsOnly.trimStart('0').ifEmpty { if (digitsOnly.isEmpty()) "" else "0" }
+    return normalized.take(8)
+}
+
+internal fun parseDonationAmount(input: String): BigDecimal? {
+    val normalized = normalizeAmountInput(input)
+    val parsed = normalized.toBigDecimalOrNull() ?: return null
+    return parsed.takeIf { it > BigDecimal.ZERO }
+}
+
+internal class AmountThousandsVisualTransformation : VisualTransformation {
+    override fun filter(text: AnnotatedString): TransformedText {
+        val raw = text.text
+        val formatted = formatAmountGroups(raw)
+
+        val offsetMapping = object : OffsetMapping {
+            override fun originalToTransformed(offset: Int): Int {
+                val safeOffset = offset.coerceIn(0, raw.length)
+
+                if (safeOffset == 0) return 0
+
+                var digitsSeen = 0
+
+                formatted.forEachIndexed { index, char ->
+                    if (char.isDigit()) {
+                        digitsSeen++
+
+                        if (digitsSeen == safeOffset) {
+                            return index + 1
+                        }
+                    }
+                }
+
+                return formatted.length
+            }
+
+            override fun transformedToOriginal(offset: Int): Int {
+                val safeOffset = offset.coerceIn(0, formatted.length)
+                return formatted
+                    .take(safeOffset)
+                    .count { it.isDigit() }
+                    .coerceIn(0, raw.length)
+            }
+        }
+
+        return TransformedText(
+            text = AnnotatedString(formatted),
+            offsetMapping = offsetMapping
+        )
+    }
+}
+
