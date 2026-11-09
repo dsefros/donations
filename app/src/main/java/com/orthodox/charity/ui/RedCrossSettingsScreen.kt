@@ -1,5 +1,6 @@
 package com.orthodox.charity.ui
 
+import android.annotation.SuppressLint
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalConfiguration
@@ -79,6 +80,7 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlin.math.roundToInt
 
+@SuppressLint("UnusedBoxWithConstraintsScope")
 @Composable
 internal fun RedCrossSettingsDialog(
     settings: DonationSettings,
@@ -173,10 +175,11 @@ internal fun RedCrossSettingsDialog(
                 indication = null) { }) {
             Box(Modifier.fillMaxWidth().height(vertical * 171f)) {
                 Box(Modifier.align(Alignment.TopCenter).offset(y = vertical * 9.5f)
-                    .size(unit * 366f, vertical * 80f), contentAlignment = Alignment.Center) {
+                    .size(unit * 480f, vertical * 80f), contentAlignment = Alignment.Center) {
                     Text(stringResource(R.string.settings_title),
                         fontSize = (unit.value * 40f).sp, fontWeight = FontWeight.Bold,
-                        color = Color.Black, textAlign = TextAlign.Center)
+                        color = Color.Black, textAlign = TextAlign.Center,
+                        maxLines = 1, softWrap = false)
                 }
                 Box(Modifier.align(Alignment.TopCenter).offset(y = vertical * 85f)
                     .size(unit * 362f, vertical * 64f), contentAlignment = Alignment.Center) {

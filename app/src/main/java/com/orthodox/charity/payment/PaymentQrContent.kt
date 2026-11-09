@@ -11,7 +11,6 @@ import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Box
@@ -23,8 +22,10 @@ import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.structuralEqualityPolicy
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -33,7 +34,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.nativeCanvas
 import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.platform.LocalDensity
-import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextAlign
@@ -59,14 +59,17 @@ import kotlin.math.PI
 import kotlin.math.cos
 
 /** Encode the actual payment link, never the decorative QR from the design. */
-private data class PaymentQrImage(val finders: Bitmap, val modules: FloatArray,
-                                  val cell: Float)
+private const val QR_FRAME_SIZE = 512
+private const val QR_PULSE_FRAMES = 28
+private data class PaymentQrImage(val staticFrame: Bitmap, val frames: List<Bitmap>)
+
+internal fun paymentQrPulseScale(phase: Float, modulePhase: Float): Float =
+    0.78f + 0.22f * (1f + cos(phase + modulePhase)) / 2f
 
 internal fun paymentQrMatrix(link: String, redCross: Boolean): BitMatrix {
     // Request individual modules so rounding applies to cells, not output pixels.
     return QRCodeWriter().encode(link, BarcodeFormat.QR_CODE, 0, 0, mapOf(
         EncodeHintType.CHARACTER_SET to "UTF-8",
-        // The central logo needs the higher error correction budget.
         EncodeHintType.ERROR_CORRECTION to if (redCross) ErrorCorrectionLevel.H else ErrorCorrectionLevel.M,
         EncodeHintType.MARGIN to 4
     ))
@@ -74,7 +77,7 @@ internal fun paymentQrMatrix(link: String, redCross: Boolean): BitMatrix {
 
 private fun encodePaymentQr(link: String, redCross: Boolean): PaymentQrImage {
     val matrix = paymentQrMatrix(link, redCross)
-    val findersBitmap = Bitmap.createBitmap(768, 768, Bitmap.Config.ARGB_8888)
+    val findersBitmap = Bitmap.createBitmap(QR_FRAME_SIZE, QR_FRAME_SIZE, Bitmap.Config.ALPHA_8)
     val canvas = AndroidCanvas(findersBitmap)
     val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
     val clear = Paint(Paint.ANTI_ALIAS_FLAG).apply {
@@ -106,18 +109,40 @@ private fun encodePaymentQr(link: String, redCross: Boolean): PaymentQrImage {
             left + 5 * cell, top + 5 * cell,
             cell * 0.6f, cell * 0.6f, paint)
     }
-    // Empty cells and the four-module quiet zone stay transparent over the panel.
-    return PaymentQrImage(findersBitmap, modules.copyOf(moduleCount), cell)
+    val path = Path()
+    fun renderFrame(phase: Float?): Bitmap {
+        val bitmap = Bitmap.createBitmap(QR_FRAME_SIZE, QR_FRAME_SIZE, Bitmap.Config.ALPHA_8)
+        val frameCanvas = AndroidCanvas(bitmap)
+        frameCanvas.drawBitmap(findersBitmap, 0f, 0f, paint)
+        path.rewind()
+        for (i in 0 until moduleCount step 3) {
+            val scale = if (phase == null) 1f else paymentQrPulseScale(phase, modules[i + 2])
+            val side = cell * scale
+            val half = side / 2f
+            val radius = side * (0.28f + 1f - scale)
+            path.addRoundRect(modules[i] - half, modules[i + 1] - half,
+                modules[i] + half, modules[i + 1] + half, radius, radius, Path.Direction.CW)
+        }
+        frameCanvas.drawPath(path, paint)
+        bitmap.prepareToDraw()
+        return bitmap
+    }
+    // Alpha-only masks cap the 20fps pulse cache at 7 MiB, prepared off the UI thread.
+    val staticFrame = renderFrame(null)
+    val frames = List(QR_PULSE_FRAMES) { renderFrame(it * 2f * PI.toFloat() / QR_PULSE_FRAMES) }
+    return PaymentQrImage(staticFrame, frames)
 }
 
 private data class QrRender(val image: PaymentQrImage? = null, val failed: Boolean = false)
 
 @Composable
 internal fun PaymentQrContent(link: String?, diameter: Dp, compact: Boolean,
-                              animationActive: Boolean, redCross: Boolean = false) {
+                              animationActive: Boolean, redCross: Boolean = false,
+                              videoStyle: Boolean = false) {
     val qrDescription = stringResource(R.string.qr_description)
-    val panelShape = RoundedCornerShape(diameter * if (compact) 30f / 173f else 60f / 604f)
-    val contentPadding = if (compact) with(LocalDensity.current) { 16.toDp() }
+    val panelShape = RoundedCornerShape(diameter * if (videoStyle) 30f / 358f
+        else if (compact) 30f / 173f else 60f / 604f)
+    val contentPadding = if (videoStyle) 0.dp else if (compact) with(LocalDensity.current) { 16.toDp() }
         else diameter * (24f / 604f)
     val rendered = produceState(QrRender(), link, redCross) {
         value = QrRender()
@@ -155,7 +180,8 @@ internal fun PaymentQrContent(link: String?, diameter: Dp, compact: Boolean,
             .then(if (redCross) Modifier.background(
                 Brush.verticalGradient(listOf(Color(0xFFE5453C), Color(0xFF8E2012))), panelShape)
                 else Modifier.background(Color(0xFF82642F), panelShape))
-            .border(0.5.dp, Color.White.copy(alpha = 0.8f), panelShape)
+            .border(if (videoStyle) diameter / 358f else 0.5.dp,
+                Color.White.copy(alpha = 0.8f), panelShape)
             .padding(contentPadding),
         contentAlignment = Alignment.Center
     ) {
@@ -163,19 +189,21 @@ internal fun PaymentQrContent(link: String?, diameter: Dp, compact: Boolean,
         if (image != null) {
             val progress = if (animationActive) {
                 val transition = rememberInfiniteTransition(label = "qr_module_pulse")
-                transition.animateFloat(0f, 2f * PI.toFloat(),
+                transition.animateFloat(0f, QR_PULSE_FRAMES.toFloat(),
                     infiniteRepeatable(tween(1400, easing = LinearEasing), RepeatMode.Restart),
-                    label = "qr_module_phase").value
-            } else 0f
+                    label = "qr_module_phase")
+            } else null
+            val frameIndex = remember(progress) {
+                derivedStateOf(structuralEqualityPolicy()) {
+                    (progress?.value?.toInt() ?: 0).coerceIn(0, QR_PULSE_FRAMES - 1)
+                }
+            }
             val bitmapPaint = remember(image) {
-                Paint(Paint.FILTER_BITMAP_FLAG)
+                Paint(Paint.FILTER_BITMAP_FLAG).apply {
+                    color = android.graphics.Color.WHITE
+                }
             }
-            val modulesPaint = remember(image) {
-                Paint(Paint.ANTI_ALIAS_FLAG).apply { color = android.graphics.Color.WHITE }
-            }
-            val modulesPath = remember(image) {
-                Path()
-            }
+            val destination = remember(image) { RectF() }
             Canvas(Modifier.fillMaxSize().graphicsLayer {
                 alpha = imageEntrance.value
                 scaleX = 0.94f + 0.06f * imageEntrance.value
@@ -183,37 +211,11 @@ internal fun PaymentQrContent(link: String?, diameter: Dp, compact: Boolean,
             }.semantics {
                 contentDescription = qrDescription
             }) {
+                val frame = if (animationActive) image.frames[frameIndex.value] else image.staticFrame
                 drawIntoCanvas { composeCanvas ->
-                    val canvas = composeCanvas.nativeCanvas
-                    canvas.drawBitmap(image.finders, null,
-                        RectF(0f, 0f, size.width, size.height), bitmapPaint)
-                    modulesPath.rewind()
-                    for (i in image.modules.indices step 3) {
-                        val x = image.modules[i]
-                        val y = image.modules[i + 1]
-                        val scale = if (animationActive)
-                            0.78f + 0.22f * (1f + cos(progress + image.modules[i + 2])) / 2f
-                            else 1f
-                        val side = image.cell * scale
-                        val half = side / 2f
-                        val radius = side * (0.28f + 1f - scale)
-                        modulesPath.addRoundRect(x - half, y - half, x + half, y + half,
-                            radius, radius, Path.Direction.CW)
-                    }
-                    canvas.save()
-                    val width = image.finders.width.toFloat()
-                    canvas.scale(size.width / width, size.height / width)
-                    canvas.drawPath(modulesPath, modulesPaint)
-                    canvas.restore()
+                    destination.set(0f, 0f, size.width, size.height)
+                    composeCanvas.nativeCanvas.drawBitmap(frame, null, destination, bitmapPaint)
                 }
-            }
-            if (redCross) {
-                Image(painterResource(R.drawable.red_cross_qr_logo), null,
-                    Modifier.size(diameter * (120f / 604f)).graphicsLayer {
-                        alpha = imageEntrance.value
-                        scaleX = 0.94f + 0.06f * imageEntrance.value
-                        scaleY = scaleX
-                    })
             }
         } else if (rendered.failed) {
             Text(stringResource(R.string.qr_failed), color = Color.White,

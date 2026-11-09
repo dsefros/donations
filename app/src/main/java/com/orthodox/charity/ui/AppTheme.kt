@@ -44,6 +44,10 @@ internal val TimesNewRomanFontFamily = FontFamily(
     Font(R.font.times_new_roman_regular, FontWeight.Normal)
 )
 
+internal val ArialFontFamily = FontFamily(
+    Font(R.font.arial_bold, FontWeight.Bold)
+)
+
 internal val CormorantFontFamily = FontFamily(
     Font(R.font.cormorant_bold, FontWeight.Bold)
 )

@@ -15,8 +15,8 @@ class PaymentQrMatrixTest {
             // Flip every cell under the logo's square bounds: worse than the circular artwork.
             for (y in 0 until damaged.height) {
                 for (x in 0 until damaged.width) {
-                    if (abs((x + 4.5f) / matrix.width - 0.5f) < 60f / 556f &&
-                        abs((y + 4.5f) / matrix.height - 0.5f) < 60f / 556f) {
+                    if (abs((x + 4.5f) / matrix.width - 0.5f) < 58f / 532f &&
+                        abs((y + 4.5f) / matrix.height - 0.5f) < 58f / 532f) {
                         damaged.flip(x, y)
                     }
                 }

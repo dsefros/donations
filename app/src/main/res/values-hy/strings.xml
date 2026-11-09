@@ -50,6 +50,10 @@
     <string name="payment_not_made">Վճարումը չի կատարվել</string>
     <string name="present_card_or_qr">Կցեք ձեր քարտը կամ\nսկանավորեք QR կոդը</string>
     <string name="present_card">Կցեք ձեր քարտը</string>
+    <string name="scan_qr_only">Սկանավորեք QR կոդը</string>
+    <string name="payment_present_card_label">կցել քարտ</string>
+    <string name="payment_method_or">կամ</string>
+    <string name="payment_scan_qr_label">կարդացեք QR կոդը</string>
     <string name="pin_terminal">Մուտքագրեք PIN կոդը</string>
     <string name="insert_card">Տեղադրեք քարտը</string>
     <string name="present_again">Կցեք քարտը կրկին</string>

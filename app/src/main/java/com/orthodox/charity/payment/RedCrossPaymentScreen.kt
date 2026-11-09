@@ -53,6 +53,7 @@ import com.orthodox.charity.R
 import com.orthodox.charity.ui.RedCrossRed
 import kotlinx.coroutines.delay
 
+/* Previous payment visual, kept commented for the experimental Figma 533:152 screen.
 @Composable
 internal fun RedCrossPaymentScreen(
     amountText: String,
@@ -308,3 +309,5 @@ private val redCrossWaves = listOf(
         WaveKey(1362f, .108f, .975f), WaveKey(1969f, .522f, 1.045f),
         WaveKey(2000f, .167f, .985f)))
 )
+
+*/

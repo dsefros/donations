@@ -24,10 +24,22 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.ime
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
+import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -38,6 +50,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -84,10 +98,19 @@ fun OrthodoxCharityApp(
     onDismissSettings: () -> Unit,
     onSaveSettings: (DonationSettings) -> Unit
 ) {
+    val focusManager = LocalFocusManager.current
+    LaunchedEffect(showSettingsPinDialog, showSettingsDialog, showSettingsQuickPanel, paymentInProgress) {
+        if (showSettingsPinDialog || showSettingsDialog || showSettingsQuickPanel || paymentInProgress) {
+            focusManager.clearFocus(force = true)
+        }
+    }
     Box(
         modifier = Modifier
             .fillMaxSize()
             .background(BgMain)
+            .pointerInput(focusManager) {
+                detectTapGestures(onTap = { focusManager.clearFocus(force = true) })
+            }
     ) {
         Image(
             painter = painterResource(id = R.drawable.my_background),
@@ -96,7 +119,10 @@ fun OrthodoxCharityApp(
             modifier = Modifier.fillMaxSize()
         )
 
-        Column(
+        if (!settings.carouselEnabled) {
+            OrthodoxDonationPanel(settings, customAmountValue, onCustomAmountChange,
+                paymentInProgress, onPayment)
+        } else Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -412,6 +438,7 @@ private fun DonationCarouselPanel(
     }
 
     val pagerState = rememberPagerState(pageCount = { pages.size })
+    var amountEditing by remember { mutableStateOf(false) }
 
     LaunchedEffect(pages.size) {
         if (pages.isNotEmpty() && pagerState.currentPage >= pages.size) {
@@ -419,8 +446,8 @@ private fun DonationCarouselPanel(
         }
     }
 
-    LaunchedEffect(pagerState, paymentInProgress, pages.size, screenResumed) {
-        if (!screenResumed || paymentInProgress || pages.size < 2) return@LaunchedEffect
+    LaunchedEffect(pagerState, paymentInProgress, pages.size, screenResumed, amountEditing) {
+        if (!screenResumed || paymentInProgress || pages.size < 2 || amountEditing) return@LaunchedEffect
         while (true) {
             delay(30_000)
 
@@ -458,6 +485,9 @@ private fun DonationCarouselPanel(
                     customAmount = customAmount,
                     onAmountChange = onAmountChange,
                     paymentInProgress = paymentInProgress,
+                    defaultAmount = settings.customDefaultAmount,
+                    inputEnabled = page == pagerState.currentPage && !paymentInProgress,
+                    onEditingChanged = { amountEditing = it },
                     onClick = {
                         if (paymentInProgress) return@DonationCarouselCard
 
@@ -497,6 +527,9 @@ private fun DonationCarouselCard(
     customAmount: String,
     onAmountChange: (String) -> Unit,
     paymentInProgress: Boolean,
+    defaultAmount: String,
+    inputEnabled: Boolean,
+    onEditingChanged: (Boolean) -> Unit,
     onClick: () -> Unit
 ) {
     val layout = currentPosLayout()
@@ -566,7 +599,10 @@ private fun DonationCarouselCard(
                 if (item.type == DonationCardType.Custom) {
                     AmountInput(
                         value = customAmount,
-                        onValueChange = onAmountChange
+                        onValueChange = onAmountChange,
+                        enabled = inputEnabled,
+                        defaultAmount = defaultAmount,
+                        onEditingChanged = onEditingChanged
                     )
                 } else {
                     Text(
@@ -652,36 +688,74 @@ private fun CarouselPageIndicator(
 @Composable
 fun AmountInput(
     value: String,
-    onValueChange: (String) -> Unit
+    onValueChange: (String) -> Unit,
+    modifier: Modifier = Modifier.width(368.dp).height(50.dp),
+    fontSize: androidx.compose.ui.unit.TextUnit = currentPosLayout().amountFont.sp,
+    enabled: Boolean = true,
+    defaultAmount: String,
+    onEditingChanged: (Boolean) -> Unit = {},
+    textColor: Color = TextMain,
+    borderColor: Color = BorderGold.copy(alpha = 0.75f),
+    cornerRadius: androidx.compose.ui.unit.Dp = 12.dp,
+    fontFamily: FontFamily = TimesNewRomanFontFamily,
+    fontWeight: FontWeight = FontWeight.Normal
 ) {
-    val layout = currentPosLayout()
+    val focusManager = LocalFocusManager.current
+    val focusRequester = remember { FocusRequester() }
+    val keyboard = LocalSoftwareKeyboardController.current
+    val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
+    val screenResumed = isScreenResumed()
+    var inputFocused by remember { mutableStateOf(false) }
+    var keyboardWasVisible by remember { mutableStateOf(false) }
+
+    LaunchedEffect(inputFocused, keyboardVisible, enabled, screenResumed) {
+        when {
+            !inputFocused -> keyboardWasVisible = false
+            !enabled || !screenResumed -> focusManager.clearFocus(force = true)
+            keyboardVisible -> keyboardWasVisible = true
+            keyboardWasVisible -> focusManager.clearFocus(force = true)
+        }
+    }
     val amountTextStyle = TextStyle(
-        fontFamily = TimesNewRomanFontFamily,
-        fontSize = layout.amountFont.sp,
-        fontWeight = FontWeight.Normal,
-        color = TextMain,
+        fontFamily = fontFamily,
+        fontSize = fontSize,
+        fontWeight = fontWeight,
+        color = textColor,
         textAlign = TextAlign.Center
     )
 
     val visibleText = formatAmountGroups(value).ifEmpty { "0" }
 
-    val inputWidth = (visibleText.length * 24).dp.coerceIn(
-        minimumValue = 28.dp,
-        maximumValue = 170.dp
-    )
+    val textMeasurer = rememberTextMeasurer()
+    val density = LocalDensity.current
+    val textWidth = with(density) {
+        textMeasurer.measure(AnnotatedString(visibleText), amountTextStyle).size.width.toDp()
+    }
+    val currencyWidth = with(density) {
+        textMeasurer.measure(AnnotatedString("₽"), amountTextStyle).size.width.toDp()
+    }
 
-    Box(
-        modifier = Modifier
-            .width(368.dp)
-            .height(50.dp)
-            .clip(RoundedCornerShape(12.dp))
+    BoxWithConstraints(
+        modifier = modifier
+            .clip(RoundedCornerShape(cornerRadius))
+            .background(Color.White)
             .border(
-                BorderStroke(1.dp, BorderGold.copy(alpha = 0.75f)),
-                RoundedCornerShape(12.dp)
+                BorderStroke(1.dp, borderColor),
+                RoundedCornerShape(cornerRadius)
             )
+            .clickable(
+                enabled = enabled,
+                interactionSource = remember { MutableInteractionSource() },
+                indication = null
+            ) {
+                focusRequester.requestFocus()
+                keyboard?.show()
+            }
             .padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center
     ) {
+        val inputWidth = (textWidth + 2.dp).coerceIn(28.dp,
+            (maxWidth - currencyWidth - 4.dp).coerceAtLeast(28.dp))
         Row(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.Center
@@ -692,10 +766,24 @@ fun AmountInput(
                     onValueChange(normalizeAmountInput(input))
                 },
                 singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                enabled = enabled,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number,
+                    imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = {
+                    keyboard?.hide()
+                    focusManager.clearFocus(force = true)
+                }),
                 visualTransformation = AmountThousandsVisualTransformation(),
                 textStyle = amountTextStyle.copy(textAlign = TextAlign.Center),
-                modifier = Modifier.width(inputWidth),
+                modifier = Modifier.width(inputWidth).focusRequester(focusRequester)
+                    .onFocusChanged { focus ->
+                        if (focus.isFocused && !inputFocused) onValueChange("")
+                        if (!focus.isFocused && inputFocused && parseDonationAmount(value) == null) {
+                            onValueChange(defaultAmount)
+                        }
+                        if (inputFocused != focus.isFocused) onEditingChanged(focus.isFocused)
+                        inputFocused = focus.isFocused
+                    },
                 decorationBox = { innerTextField ->
                     Box(
                         modifier = Modifier.fillMaxWidth(),

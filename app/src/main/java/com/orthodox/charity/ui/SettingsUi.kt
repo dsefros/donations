@@ -26,6 +26,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.ui.semantics.Role
 import androidx.compose.material3.Text
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.runtime.Composable
@@ -196,6 +200,7 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
     val customEnabled = remember { mutableStateOf(settings.customAmountEnabled) }
     val templeEnabled = remember { mutableStateOf(settings.templeAmountEnabled) }
     val orphanEnabled = remember { mutableStateOf(settings.orphanageAmountEnabled) }
+    val carouselEnabled = remember { mutableStateOf(settings.carouselEnabled) }
     val error = remember { mutableStateOf<String?>(null) }
     Box(
         modifier = Modifier
@@ -224,6 +229,20 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
         ) {
             Text(stringResource(R.string.settings_title_caps), style = TextStyle(fontFamily = CormorantFontFamily, fontSize = 20.sp, color = GoldDark), modifier = Modifier.align(Alignment.CenterHorizontally))
             Spacer(modifier = Modifier.height(10.dp))
+            Row(
+                modifier = Modifier.fillMaxWidth().toggleable(
+                    value = carouselEnabled.value,
+                    role = Role.Switch,
+                    onValueChange = { carouselEnabled.value = it }
+                ),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(stringResource(R.string.enable_carousel),
+                    modifier = Modifier.weight(1f),
+                    style = TextStyle(fontFamily = AlegreyaFontFamily, color = TextMain, fontSize = 14.sp))
+                Switch(checked = carouselEnabled.value, onCheckedChange = null,
+                    colors = SwitchDefaults.colors(checkedTrackColor = GoldDark))
+            }
             SettingsAmountField(stringResource(R.string.custom_default_amount), custom.value) { custom.value = normalizeAmountInput(it) }
             SettingsCardToggle(
                 checked = customEnabled.value,
@@ -270,7 +289,8 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
                                 orphanageAmount = o,
                                 customAmountEnabled = customEnabled.value,
                                 templeAmountEnabled = templeEnabled.value,
-                                orphanageAmountEnabled = orphanEnabled.value
+                                orphanageAmountEnabled = orphanEnabled.value,
+                                carouselEnabled = carouselEnabled.value
                             )
                         )
                         onDismiss()

@@ -69,6 +69,8 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.withStyle
@@ -347,6 +349,14 @@ private fun RedCrossAmountCard(
     val keyboardVisible = WindowInsets.ime.getBottom(LocalDensity.current) > 0
     var inputFocused by remember { mutableStateOf(false) }
     var keyboardWasVisible by remember { mutableStateOf(false) }
+    val amountStyle = TextStyle(color = Color.Black, fontFamily = LocalTextStyle.current.fontFamily,
+        fontWeight = FontWeight.Bold, fontSize = (unit.value * 64f).sp,
+        textAlign = TextAlign.End)
+    val textMeasurer = rememberTextMeasurer()
+    val display = formatAmountGroups(amount).ifBlank { "0" }
+    val amountWidth = with(LocalDensity.current) {
+        textMeasurer.measure(AnnotatedString(display), amountStyle, softWrap = false).size.width.toDp()
+    }
 
     LaunchedEffect(inputFocused, keyboardVisible, inputEnabled) {
         when {
@@ -384,9 +394,8 @@ private fun RedCrossAmountCard(
             if (item.custom) {
                 Row(verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.Center) {
-                    val display = formatAmountGroups(amount).ifBlank { "0" }
                     BasicTextField(amount, { onAmountChange(normalizeAmountInput(it)) },
-                        modifier = Modifier.width(unit * (display.length * 36f).coerceIn(36f, 450f))
+                        modifier = Modifier.width((amountWidth + 2.dp).coerceIn(unit * 36f, unit * 450f))
                             .focusRequester(focusRequester).onFocusChanged { focus ->
                                 if (focus.isFocused && !inputFocused) onAmountChange("")
                                 if (!focus.isFocused && inputFocused && parseDonationAmount(amount) == null) {
@@ -404,13 +413,12 @@ private fun RedCrossAmountCard(
                             keyboard?.hide()
                             focusManager.clearFocus(force = true)
                         }),
-                        textStyle = TextStyle(color = Color.Black, fontFamily = LocalTextStyle.current.fontFamily,
-                            fontWeight = FontWeight.Bold, fontSize = (unit.value * 64f).sp,
-                            textAlign = TextAlign.End),
+                        textStyle = amountStyle,
                         decorationBox = { inner ->
-                            if (amount.isEmpty()) Text("0", color = Color.LightGray,
-                                fontSize = (unit.value * 64f).sp, fontWeight = FontWeight.Bold)
-                            inner()
+                            Box(Modifier.fillMaxWidth(), contentAlignment = Alignment.CenterEnd) {
+                                if (amount.isEmpty()) Text("0", style = amountStyle)
+                                inner()
+                            }
                         })
                     Text(" ֏", fontWeight = FontWeight.Bold,
                         fontSize = (unit.value * 64f).sp, color = Color.Black)

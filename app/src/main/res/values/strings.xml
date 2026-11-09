@@ -50,6 +50,10 @@
     <string name="payment_not_made">Платёж не выполнен</string>
     <string name="present_card_or_qr">Приложите карту\nили сканируйте QR-код</string>
     <string name="present_card">Приложите карту</string>
+    <string name="scan_qr_only">Сканируйте QR-код</string>
+    <string name="payment_present_card_label">приложите карту</string>
+    <string name="payment_method_or">или</string>
+    <string name="payment_scan_qr_label">сканируйте QR-код</string>
     <string name="pin_terminal">Введите PIN на терминале</string>
     <string name="insert_card">Вставьте карту</string>
     <string name="present_again">Приложите карту повторно</string>
@@ -74,6 +78,7 @@
     <string name="psalm_footer">«Блажен, кто думает о бедном и нищем» - Псалом 40:1</string>
     <string name="custom_title_caps">СВОЯ СУММА</string>
     <string name="enter_any_amount">Введите любую сумму</string>
+    <string name="enter_own_amount">Введите свою сумму</string>
     <string name="contribute_caps">ВНЕСТИ ЛЕПТУ</string>
     <string name="temple_title_caps">ПОМОЩЬ ХРАМУ</string>
     <string name="temple_needs">Нужды церкви</string>
@@ -82,6 +87,7 @@
     <string name="orphanage_description">Забота о сиротах и детях</string>
     <string name="custom_default_amount">Своя сумма по умолчанию</string>
     <string name="show_custom_card">Показывать плашку «Своя сумма»</string>
+    <string name="enable_carousel">Карусель на главном экране</string>
     <string name="temple_title">Помощь храму</string>
     <string name="show_temple_card">Показывать плашку «Помощь храму»</string>
     <string name="orphanage_title">Детский приют</string>

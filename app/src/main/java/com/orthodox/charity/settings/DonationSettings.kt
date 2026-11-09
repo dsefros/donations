@@ -7,7 +7,8 @@ data class DonationSettings(
     val customAmountEnabled: Boolean = true,
     val templeAmountEnabled: Boolean = true,
     val orphanageAmountEnabled: Boolean = true,
-    val redCrossCards: List<RedCrossCard> = emptyList()
+    val redCrossCards: List<RedCrossCard> = emptyList(),
+    val carouselEnabled: Boolean = false
 )
 
 data class RedCrossCard(

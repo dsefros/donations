@@ -31,7 +31,8 @@ class AppSettingsStorage(
                 if (redCross) "5000" else "1000"), if (redCross) "5000" else "1000"),
             customAmountEnabled = prefs.getBoolean(KEY_CUSTOM_AMOUNT_ENABLED, true),
             templeAmountEnabled = prefs.getBoolean(KEY_TEMPLE_AMOUNT_ENABLED, true),
-            orphanageAmountEnabled = prefs.getBoolean(KEY_ORPHANAGE_AMOUNT_ENABLED, true)
+            orphanageAmountEnabled = prefs.getBoolean(KEY_ORPHANAGE_AMOUNT_ENABLED, true),
+            carouselEnabled = prefs.getBoolean(KEY_CAROUSEL_ENABLED, false)
         )
         if (!redCross) return settings
         val legacyCards = buildList {
@@ -61,6 +62,7 @@ class AppSettingsStorage(
             .putBoolean(KEY_CUSTOM_AMOUNT_ENABLED, settings.customAmountEnabled)
             .putBoolean(KEY_TEMPLE_AMOUNT_ENABLED, settings.templeAmountEnabled)
             .putBoolean(KEY_ORPHANAGE_AMOUNT_ENABLED, settings.orphanageAmountEnabled)
+        if (!redCross) editor.putBoolean(KEY_CAROUSEL_ENABLED, settings.carouselEnabled)
         if (redCross) {
             val cards = JSONArray()
             settings.redCrossCards.forEach { card ->
@@ -105,5 +107,6 @@ class AppSettingsStorage(
         private const val KEY_TEMPLE_AMOUNT_ENABLED = "temple_amount_enabled"
         private const val KEY_ORPHANAGE_AMOUNT_ENABLED = "orphanage_amount_enabled"
         private const val KEY_RED_CROSS_CARDS = "red_cross_cards"
+        private const val KEY_CAROUSEL_ENABLED = "carousel_enabled"
     }
 }
