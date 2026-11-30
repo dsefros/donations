@@ -16,7 +16,7 @@ class PosLayoutTest {
         assertTrue(layout.compact)
         assertFalse(layout.tall)
         assertEquals(0, layout.headerOffsetPx)
-        assertEquals(56, layout.buttonHeight)
+        assertEquals(80, layout.buttonHeight)
     }
     @Test fun otherTallResolutionsDoNotDependOnPhysical720Pixels() {
         assertTrue(PosLayout(360f, 760f).tall)

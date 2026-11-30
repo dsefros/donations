@@ -33,8 +33,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orthodox.charity.R
 import com.orthodox.charity.ui.*
-import java.math.BigDecimal
-import java.math.RoundingMode
 import kotlinx.coroutines.delay
 
 @Composable
@@ -254,10 +252,4 @@ internal fun CardPresentingScreen(
             }
         }
     }
-}
-
-internal fun formatDonationAmount(amount: BigDecimal): String {
-    val rubles = amount.setScale(0, RoundingMode.DOWN).toPlainString()
-    val grouped = rubles.reversed().chunked(3).joinToString(" ").reversed()
-    return "$grouped ₽"
 }

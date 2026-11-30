@@ -82,6 +82,9 @@
     <string name="temple_title_caps">ՕԳՆՈՒԹՅՈՒՆ ԵԿԵՂԵՑՈՒՆ</string>
     <string name="temple_needs">Եկեղեցու կարիքները</string>
     <string name="donate_caps">ՆՎԻՐԱԲԵՐԵԼ</string>
+    <string name="donation_fee_total_label">Փոխանցման միջնորդավճար՝ %1$d%%, վերջնական գումարը՝</string>
+    <string name="donation_fee_consent_start">Սեղմելով կոճակը՝ հաստատում եք,</string>
+    <string name="donation_fee_consent_end">որ համաձայն եք վճարել ծառայության միջնորդավճարը</string>
     <string name="orphanage_title_caps">ՄԱՆԿԱՏՈՒՆ</string>
     <string name="orphanage_description">Հոգատարություն որբերի և երեխաների նկատմամբ</string>
     <string name="custom_default_amount">Սեփական գումարը լռելյայն</string>

@@ -83,6 +83,9 @@
     <string name="temple_title_caps">ПОМОЩЬ ХРАМУ</string>
     <string name="temple_needs">Нужды церкви</string>
     <string name="donate_caps">ПОЖЕРТВОВАТЬ</string>
+    <string name="donation_fee_total_label">Комиссия за перевод - %1$d%%, итоговая сумма</string>
+    <string name="donation_fee_consent_start">Нажимая кнопку вы подтверждаете,</string>
+    <string name="donation_fee_consent_end">что согласны оплатить комиссию сервиса</string>
     <string name="orphanage_title_caps">ДЕТСКИЙ ПРИЮТ</string>
     <string name="orphanage_description">Забота о сиротах и детях</string>
     <string name="custom_default_amount">Своя сумма по умолчанию</string>

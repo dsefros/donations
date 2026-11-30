@@ -9,6 +9,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -18,9 +20,11 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
@@ -49,7 +53,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontStyle
@@ -60,9 +66,15 @@ import androidx.compose.ui.text.input.TransformedText
 import androidx.compose.ui.text.input.VisualTransformation
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextGeometricTransform
+import androidx.compose.ui.text.withStyle
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orthodox.charity.payment.AppPaymentResult
+import com.orthodox.charity.payment.DONATION_TRANSFER_FEE_PERCENT
+import com.orthodox.charity.payment.donationTotalWithFee
+import com.orthodox.charity.payment.formatDonationAmount
 import com.orthodox.charity.settings.DonationSettings
 import java.math.BigDecimal
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -76,6 +88,9 @@ import androidx.compose.ui.graphics.Shadow
 import androidx.compose.foundation.layout.offset
 
 import com.orthodox.charity.R
+
+private const val COMPACT_CAROUSEL_WIDTH_PX = 416
+private val CarouselAmountFontSize = 40.sp
 
 @Composable
 fun OrthodoxCharityApp(
@@ -99,6 +114,7 @@ fun OrthodoxCharityApp(
     onSaveSettings: (DonationSettings) -> Unit
 ) {
     val focusManager = LocalFocusManager.current
+    val compact = currentPosLayout().compact
     LaunchedEffect(showSettingsPinDialog, showSettingsDialog, showSettingsQuickPanel, paymentInProgress) {
         if (showSettingsPinDialog || showSettingsDialog || showSettingsQuickPanel || paymentInProgress) {
             focusManager.clearFocus(force = true)
@@ -123,22 +139,23 @@ fun OrthodoxCharityApp(
             OrthodoxDonationPanel(settings, customAmountValue, onCustomAmountChange,
                 paymentInProgress, onPayment)
         } else Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
+            modifier = Modifier.fillMaxSize()
+                .then(if (compact) Modifier.verticalScroll(rememberScrollState()) else Modifier),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = if (compact) Arrangement.SpaceBetween else Arrangement.Top
         ) {
             AppHeader()
             DonationCarouselPanel(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                modifier = if (compact) Modifier.fillMaxWidth() else Modifier.fillMaxWidth().weight(1f),
                 settings = settings,
                 customAmount = customAmountValue,
                 onAmountChange = onCustomAmountChange,
                 paymentInProgress = paymentInProgress,
                 onPayment = onPayment
             )
-            PsalmFooter()
-            Spacer(modifier = Modifier.height(if (currentPosLayout().compact) 8.dp else 14.dp))
+            Box(Modifier.padding(bottom = if (compact) 8.dp else 14.dp)) {
+                PsalmFooter()
+            }
         }
 
         HiddenSettingsHotspot(
@@ -205,14 +222,21 @@ fun AppHeader() {
             textAlign = TextAlign.Center,
             style = TextStyle(
                 fontFamily = CormorantFontFamily,
-                fontSize = layout.headerFont.sp,
+                fontSize = 20.sp,
                 fontWeight = FontWeight.Bold,
                 color = GoldDark
             )
         )
         Spacer(modifier = Modifier.height(if (layout.compact) 6.dp else 10.dp))
 
-        AppOrnamentDivider()
+        if (layout.compact) {
+            val ornamentSize = with(LocalDensity.current) {
+                Modifier.size(COMPACT_CAROUSEL_WIDTH_PX.toDp(), 53.toDp())
+            }
+            AppOrnamentDivider(modifier = ornamentSize, contentScale = ContentScale.FillBounds)
+        } else {
+            AppOrnamentDivider()
+        }
     }
 }
 
@@ -227,7 +251,7 @@ private data class DonationCarouselItem(
 
 @Composable
 private fun PsalmFooter() {
-    val layout = currentPosLayout()
+    val fontSize = 16.sp
     val isTallPos = currentPosLayout().tall
     val rightPadding = with(LocalDensity.current) { 32.toDp() }
     if (isTallPos) {
@@ -240,7 +264,7 @@ private fun PsalmFooter() {
                     fontFamily = AlegreyaFontFamily,
                     fontStyle = FontStyle.Italic,
                     color = Color(0xFF8F6630),
-                    fontSize = layout.footerFont.sp
+                    fontSize = fontSize
                 )
             )
             Text(
@@ -251,7 +275,7 @@ private fun PsalmFooter() {
                     fontFamily = AlegreyaFontFamily,
                     fontStyle = FontStyle.Italic,
                     color = Color(0xFF8F6630),
-                    fontSize = layout.footerFont.sp
+                    fontSize = fontSize
                 )
             )
         }
@@ -264,19 +288,20 @@ private fun PsalmFooter() {
             fontFamily = AlegreyaFontFamily,
             fontStyle = FontStyle.Italic,
             color = Color(0xFF8F6630),
-            fontSize = layout.footerFont.sp
+            fontSize = fontSize
         )
     )
 }
 
 @Composable
 fun AppOrnamentDivider(
-    modifier: Modifier = Modifier
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Fit
 ) {
     Image(
         painter = painterResource(id = R.drawable.app_header_divider),
         contentDescription = null,
-        contentScale = ContentScale.Fit,
+        contentScale = contentScale,
         modifier = modifier
             .width(416.dp)
             .height(if (currentPosLayout().compact) 36.dp else 53.dp)
@@ -387,11 +412,15 @@ private fun DonationCarouselPanel(
     paymentInProgress: Boolean,
     onPayment: (BigDecimal) -> Unit
 ) {
-    val isTallPos = currentPosLayout().tall
     val layout = currentPosLayout()
-    val cardHeight = (if (layout.compact) 218.dp else 277.dp) + with(LocalDensity.current) {
-        if (isTallPos) 30.toDp() else 0.dp
+    val cardHeight = with(LocalDensity.current) {
+        when {
+            layout.compact -> 289.toDp()
+            layout.tall -> 277.dp + 30.toDp()
+            else -> 277.dp
+        }
     }
+    val compactCardWidth = with(LocalDensity.current) { COMPACT_CAROUSEL_WIDTH_PX.toDp() }
     val screenResumed = isScreenResumed()
     val customTitle = stringResource(R.string.custom_title_caps)
     val customDescription = stringResource(R.string.enter_any_amount)
@@ -459,10 +488,13 @@ private fun DonationCarouselPanel(
     }
 
     BoxWithConstraints(modifier = modifier) {
-        val responsiveCardHeight = if (isTallPos) {
+        val indicatorTopGap = 16.dp
+        val dotSize = if (layout.compact) 16.dp else 14.dp
+        val availableCardHeight = (maxHeight - 42.dp).coerceAtLeast(0.dp)
+        val preferredCardHeight = if (layout.tall && !layout.compact) {
             (maxHeight * 0.62f).coerceIn(cardHeight, 380.dp)
-                .coerceAtMost((maxHeight - (if (layout.compact) 26.dp else 42.dp)).coerceAtLeast(0.dp))
-        } else cardHeight.coerceAtMost((maxHeight - (if (layout.compact) 26.dp else 42.dp)).coerceAtLeast(0.dp))
+        } else cardHeight
+        val responsiveCardHeight = preferredCardHeight.coerceAtMost(availableCardHeight)
         Column(
             modifier = Modifier.fillMaxSize(),
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -472,47 +504,44 @@ private fun DonationCarouselPanel(
                 state = pagerState,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(responsiveCardHeight)
+                    .then(if (layout.compact) Modifier else Modifier.height(responsiveCardHeight))
             ) { page ->
                 val item = pages[page]
+                val donationAmount = parseDonationAmount(when (item.type) {
+                    DonationCardType.Custom -> customAmount
+                    DonationCardType.Temple -> settings.templeAmount
+                    DonationCardType.Orphanage -> settings.orphanageAmount
+                })
+                val total = if (layout.compact) donationAmount?.let(::donationTotalWithFee) else donationAmount
 
+                val cardSize = if (layout.compact) {
+                    Modifier.fillMaxWidth().wrapContentWidth().width(compactCardWidth)
+                        .heightIn(min = cardHeight)
+                } else {
+                    Modifier.fillMaxWidth().padding(horizontal = layout.horizontalMargin.dp)
+                        .height(responsiveCardHeight)
+                }
                 DonationCarouselCard(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(horizontal = layout.horizontalMargin.dp)
-                        .height(responsiveCardHeight),
+                    modifier = cardSize,
                     item = item,
                     customAmount = customAmount,
+                    paymentTotal = total,
                     onAmountChange = onAmountChange,
                     paymentInProgress = paymentInProgress,
                     defaultAmount = settings.customDefaultAmount,
                     inputEnabled = page == pagerState.currentPage && !paymentInProgress,
                     onEditingChanged = { amountEditing = it },
-                    onClick = {
-                        if (paymentInProgress) return@DonationCarouselCard
-
-                        when (item.type) {
-                            DonationCardType.Custom -> {
-                                parseDonationAmount(customAmount)?.let(onPayment)
-                            }
-
-                            DonationCardType.Temple -> {
-                                parseDonationAmount(settings.templeAmount)?.let(onPayment)
-                            }
-
-                            DonationCardType.Orphanage -> {
-                                parseDonationAmount(settings.orphanageAmount)?.let(onPayment)
-                            }
-                        }
-                    }
+                    onClick = { if (!paymentInProgress) total?.let(onPayment) }
                 )
             }
 
-            Spacer(modifier = Modifier.height(if (layout.compact) 8.dp else 16.dp))
+            Spacer(modifier = Modifier.height(indicatorTopGap))
 
             CarouselPageIndicator(
                 pageCount = pages.size,
-                currentPage = pagerState.currentPage
+                currentPage = pagerState.currentPage,
+                dotSize = dotSize,
+                dotGap = if (layout.compact) 16.dp else 10.dp
             )
         }
     }
@@ -525,6 +554,7 @@ private fun DonationCarouselCard(
     modifier: Modifier = Modifier,
     item: DonationCarouselItem,
     customAmount: String,
+    paymentTotal: BigDecimal?,
     onAmountChange: (String) -> Unit,
     paymentInProgress: Boolean,
     defaultAmount: String,
@@ -534,7 +564,9 @@ private fun DonationCarouselCard(
 ) {
     val layout = currentPosLayout()
     val cardShape = RoundedCornerShape(20.dp)
-    val buttonShape = CircleShape
+    val buttonShape = if (layout.compact) cardShape else CircleShape
+    val amountColor = if (layout.compact) Color(0xFF9B7027) else TextMain
+    val amountWeight = if (layout.compact) FontWeight.Bold else FontWeight.Normal
 
     Column(
         modifier = modifier
@@ -557,7 +589,7 @@ private fun DonationCarouselCard(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .weight(1f)
+                .then(if (layout.compact) Modifier else Modifier.weight(1f))
                 .padding(horizontal = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally
         ) {
@@ -567,7 +599,7 @@ private fun DonationCarouselCard(
                 style = TextStyle(
                     fontFamily = CormorantFontFamily,
                     fontWeight = FontWeight.Bold,
-                    fontSize = layout.cardTitleFont.sp,
+                    fontSize = 24.sp,
                     color = GoldDark
                 )
             )
@@ -577,23 +609,24 @@ private fun DonationCarouselCard(
                 textAlign = TextAlign.Center,
                 style = TextStyle(
                     fontFamily = AlegreyaFontFamily,
-                    fontSize = layout.cardDescriptionFont.sp,
+                    fontSize = 20.sp,
                     color = Color.Black.copy(alpha = 0.60f)
                 )
             )
 
-            Spacer(modifier = Modifier.height(5.dp))
-
-            if (!layout.compact) CardOrnamentDivider(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(21.dp)
-            )
+            if (!layout.compact) {
+                Spacer(modifier = Modifier.height(5.dp))
+                CardOrnamentDivider(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(21.dp)
+                )
+            }
 
             Box(
                 modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth(),
+                    .fillMaxWidth()
+                    .then(if (layout.compact) Modifier.padding(top = 24.dp) else Modifier.weight(1f)),
                 contentAlignment = Alignment.Center
             ) {
                 if (item.type == DonationCardType.Custom) {
@@ -602,7 +635,9 @@ private fun DonationCarouselCard(
                         onValueChange = onAmountChange,
                         enabled = inputEnabled,
                         defaultAmount = defaultAmount,
-                        onEditingChanged = onEditingChanged
+                        onEditingChanged = onEditingChanged,
+                        textColor = amountColor,
+                        fontWeight = amountWeight
                     )
                 } else {
                     Text(
@@ -610,13 +645,17 @@ private fun DonationCarouselCard(
                         textAlign = TextAlign.Center,
                         style = TextStyle(
                             fontFamily = TimesNewRomanFontFamily,
-                            fontSize = layout.amountFont.sp,
-                            color = TextMain,
-                            fontWeight = FontWeight.Normal
+                            fontSize = CarouselAmountFontSize,
+                            color = amountColor,
+                            fontWeight = amountWeight
                         )
                     )
                 }
             }
+        }
+
+        if (layout.compact) {
+            DonationFeeNotice(paymentTotal)
         }
 
         Box(
@@ -630,7 +669,7 @@ private fun DonationCarouselCard(
                 )
                 .clip(buttonShape)
                 .clickable(
-                    enabled = !paymentInProgress,
+                    enabled = !paymentInProgress && (!layout.compact || paymentTotal != null),
                     onClick = onClick
                 ),
             contentAlignment = Alignment.Center
@@ -669,15 +708,58 @@ private fun DonationCarouselCard(
 }
 
 @Composable
+private fun DonationFeeNotice(paymentTotal: BigDecimal?) {
+    val totalLabel = stringResource(R.string.donation_fee_total_label, DONATION_TRANSFER_FEE_PERCENT)
+    val total = paymentTotal?.let(::formatDonationAmount) ?: "—"
+    val lines = listOf(
+        buildAnnotatedString {
+            append(totalLabel)
+            append(' ')
+            withStyle(SpanStyle(fontSize = 24.sp, fontWeight = FontWeight.Bold)) {
+                append(total)
+            }
+        },
+        AnnotatedString(stringResource(R.string.donation_fee_consent_start)),
+        AnnotatedString(stringResource(R.string.donation_fee_consent_end))
+    )
+    val style = TextStyle(
+        fontFamily = AlegreyaFontFamily,
+        fontSize = 14.sp,
+        color = Color.Black.copy(alpha = 0.60f),
+        textAlign = TextAlign.Center
+    )
+    val textMeasurer = rememberTextMeasurer()
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+        val availableWidth = (constraints.maxWidth - 1).coerceAtLeast(1)
+        val fittedText = buildAnnotatedString {
+            lines.forEachIndexed { index, line ->
+                if (index > 0) append('\n')
+                val width = textMeasurer.measure(line, style, softWrap = false).size.width
+                if (width > availableWidth) {
+                    withStyle(SpanStyle(textGeometricTransform = TextGeometricTransform(
+                        scaleX = availableWidth.toFloat() / width
+                    ))) { append(line) }
+                } else {
+                    append(line)
+                }
+            }
+        }
+        Text(fittedText, Modifier.fillMaxWidth(), softWrap = false, style = style)
+    }
+}
+
+@Composable
 private fun CarouselPageIndicator(
     pageCount: Int,
-    currentPage: Int
+    currentPage: Int,
+    dotSize: Dp,
+    dotGap: Dp
 ) {
-    Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+    Row(horizontalArrangement = Arrangement.spacedBy(dotGap), verticalAlignment = Alignment.CenterVertically) {
         repeat(pageCount) { index ->
             Box(
                 modifier = Modifier
-                    .size(if (currentPosLayout().compact) 10.dp else 14.dp)
+                    .size(dotSize)
                     .clip(CircleShape)
                     .background(if (index == currentPage) GoldDark else BorderGold.copy(alpha = 0.45f))
             )
@@ -690,7 +772,7 @@ fun AmountInput(
     value: String,
     onValueChange: (String) -> Unit,
     modifier: Modifier = Modifier.width(368.dp).height(50.dp),
-    fontSize: androidx.compose.ui.unit.TextUnit = currentPosLayout().amountFont.sp,
+    fontSize: androidx.compose.ui.unit.TextUnit = CarouselAmountFontSize,
     enabled: Boolean = true,
     defaultAmount: String,
     onEditingChanged: (Boolean) -> Unit = {},
