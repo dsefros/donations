@@ -1,5 +1,9 @@
 package com.orthodox.charity.settings
 
+internal const val DEFAULT_CAROUSEL_ENABLED = true
+internal const val DEFAULT_DONATION_FEE_PERCENT = 3
+internal val DONATION_FEE_PERCENT_RANGE = 0..100
+
 data class DonationSettings(
     val customDefaultAmount: String = "2000",
     val templeAmount: String = "500",
@@ -8,7 +12,8 @@ data class DonationSettings(
     val templeAmountEnabled: Boolean = true,
     val orphanageAmountEnabled: Boolean = true,
     val redCrossCards: List<RedCrossCard> = emptyList(),
-    val carouselEnabled: Boolean = false
+    val carouselEnabled: Boolean = DEFAULT_CAROUSEL_ENABLED,
+    val donationFeePercent: Int = DEFAULT_DONATION_FEE_PERCENT
 )
 
 data class RedCrossCard(

@@ -91,6 +91,8 @@
     <string name="custom_default_amount">Своя сумма по умолчанию</string>
     <string name="show_custom_card">Показывать плашку «Своя сумма»</string>
     <string name="enable_carousel">Карусель на главном экране</string>
+    <string name="donation_fee_percent">Комиссия за перевод в компактной карусели (%)</string>
+    <string name="donation_fee_percent_invalid">Введите целый процент от 0 до 100</string>
     <string name="temple_title">Помощь храму</string>
     <string name="show_temple_card">Показывать плашку «Помощь храму»</string>
     <string name="orphanage_title">Детский приют</string>

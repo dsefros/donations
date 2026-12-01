@@ -47,6 +47,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orthodox.charity.BuildConfig
+import com.orthodox.charity.settings.DONATION_FEE_PERCENT_RANGE
 import com.orthodox.charity.settings.DonationSettings
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.CheckboxDefaults
@@ -201,6 +202,7 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
     val templeEnabled = remember { mutableStateOf(settings.templeAmountEnabled) }
     val orphanEnabled = remember { mutableStateOf(settings.orphanageAmountEnabled) }
     val carouselEnabled = remember { mutableStateOf(settings.carouselEnabled) }
+    val feePercent = remember { mutableStateOf(settings.donationFeePercent.toString()) }
     val error = remember { mutableStateOf<String?>(null) }
     Box(
         modifier = Modifier
@@ -243,19 +245,22 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
                 Switch(checked = carouselEnabled.value, onCheckedChange = null,
                     colors = SwitchDefaults.colors(checkedTrackColor = GoldDark))
             }
-            SettingsAmountField(stringResource(R.string.custom_default_amount), custom.value) { custom.value = normalizeAmountInput(it) }
+            SettingsNumberField(stringResource(R.string.donation_fee_percent), feePercent.value) {
+                if (it.all { digit -> digit in '0'..'9' }) feePercent.value = it
+            }
+            SettingsNumberField(stringResource(R.string.custom_default_amount), custom.value) { custom.value = normalizeAmountInput(it) }
             SettingsCardToggle(
                 checked = customEnabled.value,
                 label = stringResource(R.string.show_custom_card),
                 onCheckedChange = { customEnabled.value = it }
             )
-            SettingsAmountField(stringResource(R.string.temple_title), temple.value) { temple.value = normalizeAmountInput(it) }
+            SettingsNumberField(stringResource(R.string.temple_title), temple.value) { temple.value = normalizeAmountInput(it) }
             SettingsCardToggle(
                 checked = templeEnabled.value,
                 label = stringResource(R.string.show_temple_card),
                 onCheckedChange = { templeEnabled.value = it }
             )
-            SettingsAmountField(stringResource(R.string.orphanage_title), orphan.value) { orphan.value = normalizeAmountInput(it) }
+            SettingsNumberField(stringResource(R.string.orphanage_title), orphan.value) { orphan.value = normalizeAmountInput(it) }
             SettingsCardToggle(
                 checked = orphanEnabled.value,
                 label = stringResource(R.string.show_orphanage_card),
@@ -274,6 +279,7 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
                     val c = normalizeAmountInput(custom.value)
                     val t = normalizeAmountInput(temple.value)
                     val o = normalizeAmountInput(orphan.value)
+                    val fee = feePercent.value.toIntOrNull()
                     val anyCardEnabled = customEnabled.value || templeEnabled.value || orphanEnabled.value
                     if (!anyCardEnabled) {
                         error.value = context.getString(R.string.enable_card_required)
@@ -281,16 +287,19 @@ fun SettingsDialog(settings: DonationSettings, onSave: (DonationSettings) -> Uni
                     }
                     if (parseDonationAmount(c) == null || parseDonationAmount(t) == null || parseDonationAmount(o) == null) {
                         error.value = context.getString(R.string.amounts_positive)
+                    } else if (fee == null || fee !in DONATION_FEE_PERCENT_RANGE) {
+                        error.value = context.getString(R.string.donation_fee_percent_invalid)
                     } else {
                         onSave(
-                            DonationSettings(
+                            settings.copy(
                                 customDefaultAmount = c,
                                 templeAmount = t,
                                 orphanageAmount = o,
                                 customAmountEnabled = customEnabled.value,
                                 templeAmountEnabled = templeEnabled.value,
                                 orphanageAmountEnabled = orphanEnabled.value,
-                                carouselEnabled = carouselEnabled.value
+                                carouselEnabled = carouselEnabled.value,
+                                donationFeePercent = fee
                             )
                         )
                         onDismiss()
@@ -345,7 +354,7 @@ private fun SettingsCardToggle(
 }
 
 @Composable
-private fun SettingsAmountField(
+private fun SettingsNumberField(
     label: String,
     value: String,
     onValueChange: (String) -> Unit

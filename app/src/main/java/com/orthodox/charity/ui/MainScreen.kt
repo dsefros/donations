@@ -47,11 +47,13 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.TextStyle
@@ -72,7 +74,6 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.orthodox.charity.payment.AppPaymentResult
-import com.orthodox.charity.payment.DONATION_TRANSFER_FEE_PERCENT
 import com.orthodox.charity.payment.donationTotalWithFee
 import com.orthodox.charity.payment.formatDonationAmount
 import com.orthodox.charity.settings.DonationSettings
@@ -413,6 +414,7 @@ private fun DonationCarouselPanel(
     onPayment: (BigDecimal) -> Unit
 ) {
     val layout = currentPosLayout()
+    val feePercent = if (layout.compact) settings.donationFeePercent else 0
     val cardHeight = with(LocalDensity.current) {
         when {
             layout.compact -> 289.toDp()
@@ -512,7 +514,7 @@ private fun DonationCarouselPanel(
                     DonationCardType.Temple -> settings.templeAmount
                     DonationCardType.Orphanage -> settings.orphanageAmount
                 })
-                val total = if (layout.compact) donationAmount?.let(::donationTotalWithFee) else donationAmount
+                val total = donationAmount?.let { donationTotalWithFee(it, feePercent) }
 
                 val cardSize = if (layout.compact) {
                     Modifier.fillMaxWidth().wrapContentWidth().width(compactCardWidth)
@@ -526,6 +528,7 @@ private fun DonationCarouselPanel(
                     item = item,
                     customAmount = customAmount,
                     paymentTotal = total,
+                    feePercent = feePercent,
                     onAmountChange = onAmountChange,
                     paymentInProgress = paymentInProgress,
                     defaultAmount = settings.customDefaultAmount,
@@ -555,6 +558,7 @@ private fun DonationCarouselCard(
     item: DonationCarouselItem,
     customAmount: String,
     paymentTotal: BigDecimal?,
+    feePercent: Int,
     onAmountChange: (String) -> Unit,
     paymentInProgress: Boolean,
     defaultAmount: String,
@@ -655,7 +659,7 @@ private fun DonationCarouselCard(
         }
 
         if (layout.compact) {
-            DonationFeeNotice(paymentTotal)
+            DonationFeeNotice(paymentTotal, feePercent)
         }
 
         Box(
@@ -708,8 +712,8 @@ private fun DonationCarouselCard(
 }
 
 @Composable
-private fun DonationFeeNotice(paymentTotal: BigDecimal?) {
-    val totalLabel = stringResource(R.string.donation_fee_total_label, DONATION_TRANSFER_FEE_PERCENT)
+private fun DonationFeeNotice(paymentTotal: BigDecimal?, feePercent: Int) {
+    val totalLabel = stringResource(R.string.donation_fee_total_label, feePercent)
     val total = paymentTotal?.let(::formatDonationAmount) ?: "—"
     val lines = listOf(
         buildAnnotatedString {
@@ -729,7 +733,11 @@ private fun DonationFeeNotice(paymentTotal: BigDecimal?) {
         textAlign = TextAlign.Center
     )
     val textMeasurer = rememberTextMeasurer()
-    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp)) {
+    // Keep the measured notice height at 0% so the payment button stays in place.
+    val visibility = if (feePercent > 0) Modifier else Modifier
+        .drawWithContent {}
+        .clearAndSetSemantics {}
+    BoxWithConstraints(Modifier.fillMaxWidth().padding(vertical = 8.dp).then(visibility)) {
         val availableWidth = (constraints.maxWidth - 1).coerceAtLeast(1)
         val fittedText = buildAnnotatedString {
             lines.forEachIndexed { index, line ->

@@ -85,6 +85,8 @@
     <string name="donation_fee_total_label">Փոխանցման միջնորդավճար՝ %1$d%%, վերջնական գումարը՝</string>
     <string name="donation_fee_consent_start">Սեղմելով կոճակը՝ հաստատում եք,</string>
     <string name="donation_fee_consent_end">որ համաձայն եք վճարել ծառայության միջնորդավճարը</string>
+    <string name="donation_fee_percent">Փոխանցման միջնորդավճար կոմպակտ կարուսելում (%)</string>
+    <string name="donation_fee_percent_invalid">Մուտքագրեք 0-ից 100 ամբողջ տոկոս</string>
     <string name="orphanage_title_caps">ՄԱՆԿԱՏՈՒՆ</string>
     <string name="orphanage_description">Հոգատարություն որբերի և երեխաների նկատմամբ</string>
     <string name="custom_default_amount">Սեփական գումարը լռելյայն</string>

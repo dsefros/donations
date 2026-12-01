@@ -32,9 +32,13 @@ class AppSettingsStorage(
             customAmountEnabled = prefs.getBoolean(KEY_CUSTOM_AMOUNT_ENABLED, true),
             templeAmountEnabled = prefs.getBoolean(KEY_TEMPLE_AMOUNT_ENABLED, true),
             orphanageAmountEnabled = prefs.getBoolean(KEY_ORPHANAGE_AMOUNT_ENABLED, true),
-            carouselEnabled = prefs.getBoolean(KEY_CAROUSEL_ENABLED, false)
+            carouselEnabled = prefs.getBoolean(KEY_CAROUSEL_ENABLED, !redCross && DEFAULT_CAROUSEL_ENABLED)
         )
-        if (!redCross) return settings
+        if (!redCross) {
+            val feePercent = prefs.getInt(KEY_DONATION_FEE_PERCENT, DEFAULT_DONATION_FEE_PERCENT)
+            return settings.copy(donationFeePercent = feePercent.takeIf { it in DONATION_FEE_PERCENT_RANGE }
+                ?: DEFAULT_DONATION_FEE_PERCENT)
+        }
         val legacyCards = buildList {
             if (settings.customAmountEnabled) add(RedCrossCard(RedCrossCard.CUSTOM_ID,
                 context.getString(R.string.custom_title_red_cross), settings.customDefaultAmount,
@@ -62,7 +66,10 @@ class AppSettingsStorage(
             .putBoolean(KEY_CUSTOM_AMOUNT_ENABLED, settings.customAmountEnabled)
             .putBoolean(KEY_TEMPLE_AMOUNT_ENABLED, settings.templeAmountEnabled)
             .putBoolean(KEY_ORPHANAGE_AMOUNT_ENABLED, settings.orphanageAmountEnabled)
-        if (!redCross) editor.putBoolean(KEY_CAROUSEL_ENABLED, settings.carouselEnabled)
+        if (!redCross) {
+            editor.putBoolean(KEY_CAROUSEL_ENABLED, settings.carouselEnabled)
+                .putInt(KEY_DONATION_FEE_PERCENT, settings.donationFeePercent)
+        }
         if (redCross) {
             val cards = JSONArray()
             settings.redCrossCards.forEach { card ->
@@ -108,5 +115,6 @@ class AppSettingsStorage(
         private const val KEY_ORPHANAGE_AMOUNT_ENABLED = "orphanage_amount_enabled"
         private const val KEY_RED_CROSS_CARDS = "red_cross_cards"
         private const val KEY_CAROUSEL_ENABLED = "carousel_enabled"
+        private const val KEY_DONATION_FEE_PERCENT = "donation_fee_percent"
     }
 }
